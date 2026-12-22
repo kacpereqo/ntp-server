@@ -4,6 +4,7 @@
 #include <iostream>
 #include <netinet/in.h>
 #include <sys/socket.h>
+#include <vector>
 
 constexpr uint16_t PORT = 123;
 constexpr size_t NTP_PACKET_SIZE = 48;
@@ -73,44 +74,60 @@ namespace NTP {
         return value;
     }
 
-    struct RawHeaderPacket {
-        std::array<std::byte, NTP_PACKET_SIZE> data;
+    struct Header {
+        LeapIndicator leap_indicator;
+        Mode mode;
+        uint8_t version_number;
+        uint8_t stratum;
+        int8_t poll_exponent;
+        int8_t precision_exponent;
+        uint32_t root_delay;
+        uint32_t root_dispersion;
+        uint32_t reference_id;
+        uint64_t reference_timestamp;
+        uint64_t origin_timestamp;
+        uint64_t receive_timestamp;
+        uint64_t transmit_timestamp;
+    };
+
+    struct RawHeader {
+        std::span<std::byte> data;
 
         // LI
-        constexpr auto get_leap_indicator() -> LeapIndicator
+        constexpr auto get_leap_indicator() const -> LeapIndicator
         {
             constexpr std::byte LEAP_INDICATOR_MASK{0b0000'0011};
             return static_cast<LeapIndicator>(data[0] & LEAP_INDICATOR_MASK);
         }
 
         // VN
-        constexpr auto get_version_number() -> uint8_t
+        constexpr auto get_version_number() const -> uint8_t
         {
             constexpr std::byte VERSION_NUMBER_MASK{0b0001'1100};
             return static_cast<uint8_t>(data[0] & VERSION_NUMBER_MASK);
         };
 
         // Mode
-        constexpr auto get_mode() -> Mode
+        constexpr auto get_mode() const -> Mode
         {
             constexpr std::byte MODE_MASK{0b1110'0000};
             return static_cast<Mode>(data[0] & MODE_MASK);
         }
 
         // Stratum
-        constexpr auto get_stratum() -> uint8_t
+        constexpr auto get_stratum() const -> uint8_t
         {
             return static_cast<uint8_t>(data[1]);
         }
 
         // Poll
-        constexpr auto get_poll_exponent() -> int8_t
+        constexpr auto get_poll_exponent() const -> int8_t
         {
             return static_cast<int8_t>(data[2]);
         }
 
         //Precision
-        constexpr auto get_precision_exponent() -> int8_t
+        constexpr auto get_precision_exponent() const -> int8_t
         {
             return static_cast<int8_t>(data[3]);
         }
@@ -156,23 +173,65 @@ namespace NTP {
             auto little_endian_value = bytes_to<uint64_t>({&data[40], 8});
             return std::byteswap(little_endian_value);
         }
+
+        constexpr auto to_header_packet() -> NTP::Header
+        {
+            NTP::Header result{
+                    .leap_indicator = this->get_leap_indicator(),
+                    .mode = this->get_mode(),
+                    .version_number = this->get_version_number(),
+                    .stratum = this->get_stratum(),
+                    .poll_exponent = this->get_poll_exponent(),
+                    .precision_exponent = this->get_precision_exponent(),
+                    .root_delay = this->get_root_delay(),
+                    .root_dispersion = this->get_root_dispersion(),
+                    .reference_id = this->get_reference_id(),
+                    .reference_timestamp = this->get_reference_timestamp(),
+                    .origin_timestamp = this->get_origin_timestamp(),
+                    .receive_timestamp = this->get_receive_timestamp(),
+                    .transmit_timestamp = this->get_transmit_timestamp()};
+
+            return result;
+        }
     };
 
-    struct HeaderPacket {
-        LeapIndicator leap_indicator;
-        Mode mode;
-        uint8_t version_number;
-        uint8_t poll_exponent;
-        int8_t stratum;
-        int8_t precision_exponent;
-        uint32_t root_delay;
-        uint32_t root_dispersion;
-        uint32_t reference_id;
-        uint64_t reference_timestamp;
-        uint64_t origin_timestamp;
-        uint64_t receive_timestamp;
-        uint64_t transmit_timestamp;
+    struct ExtensionField {
+        uint16_t field_type;
+        uint16_t length;
+        std::vector<uint8_t> value;
     };
+
+    struct Packet {
+        NTP::Header header{};
+        std::vector<ExtensionField> extension_fields{};
+        std::optional<uint64_t> key_identifier{};
+        std::optional<std::array<uint8_t, 128>> digest{};
+    };
+
+    struct RawPacket {
+        std::array<std::byte, 1024> data;
+
+        constexpr auto to_packet() -> Packet
+        {
+            RawHeader raw_header{data};
+            Header header = raw_header.to_header_packet();
+
+            std::vector<ExtensionField> extension_fields{};
+
+            std::optional<uint64_t> key_identifier{std::nullopt};
+            std::optional<std::array<uint8_t, 128>> digest{std::nullopt};
+
+            Packet result{
+                    .header = header,
+                    .extension_fields = extension_fields,
+                    .key_identifier = key_identifier,
+                    .digest = digest,
+            };
+
+            return result;
+        }
+    };
+
 }// namespace NTP
 
 int main()
