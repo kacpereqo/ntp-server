@@ -25,11 +25,11 @@ auto NTPServer::run() -> void
 {
     while (true)
     {
-        std::optional<std::span<std::byte>> bytes_received = receive();
-        if (!bytes_received)
+        const auto received_datagram = receive();
+        if (!received_datagram)
             continue;
 
-        RawPacket raw_packet{bytes_received.value()};
+        RawPacket raw_packet{received_datagram.value().payload};
         Packet packet = raw_packet.to_packet();
 
         //            packet.process();
@@ -68,10 +68,17 @@ auto NTPServer::bind_socket() const -> void
     }
 }
 
-auto NTPServer::receive() -> std::optional<std::span<std::byte>>
+
+auto NTPServer::receive() -> std::optional<ReceiveDatagram>
 {
+    sockaddr_in client_address;
+    socklen_t client_socket_length{sizeof(client_address)};
+
     ssize_t bytes_received_count =
-            recv(this->rx_socket, this->buffer.data(), buffer.size(), 0);
+            recvfrom(this->rx_socket, this->buffer.data(), buffer.size(), 0, reinterpret_cast<sockaddr *>(&client_address), &client_socket_length);
+
+    auto receive_timestamp = NTPTime::TimestampFormat::now();
+
     if (bytes_received_count < 0)
     {
         spdlog::error("Failed to receive bytes: {}", std::strerror(errno));
@@ -79,10 +86,21 @@ auto NTPServer::receive() -> std::optional<std::span<std::byte>>
     }
     auto bytes_received = std::span{this->buffer.data(), static_cast<size_t>(bytes_received_count)};
 
-    spdlog::info("Received bytes: {}", bytes_received_count);
+    std::array<char, INET_ADDRSTRLEN> ip_str{};
+    inet_ntop(AF_INET, &client_address.sin_addr, ip_str.data(), sizeof(ip_str));
+
+    spdlog::info("Received bytes from {}:{} : {}B", ip_str.data(), client_address.sin_port, bytes_received_count);
     spdlog::debug("Raw bytes {}", spdlog::to_hex(bytes_received));
 
-    return bytes_received;
+    ReceiveDatagram result{
+            .payload           = bytes_received,
+            .receive_timestamp = receive_timestamp,
+            .sender            = *reinterpret_cast<sockaddr *>(&client_address),
+    };
+
+    spdlog::debug("ReceiveDatagram={}", result);
+
+    return result;
 }
 
 auto NTPServer::create_socket() -> socket_fd

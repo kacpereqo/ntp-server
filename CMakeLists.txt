@@ -37,6 +37,8 @@ add_executable(ntp_server
         src/ntp/server.cpp
         src/ntp/server.hpp
         src/util/bytes.hpp
+        src/ntp/ntp_time.cpp
+        src/ntp/ntp_time.hpp
 )
 
 set(SPDLOG_USE_STD_FORMAT ON CACHE BOOL "" FORCE)
