@@ -2,7 +2,7 @@
 BasedOnStyle: LLVM
 AccessModifierOffset: -4
 AlignAfterOpenBracket: Align
-AlignConsecutiveAssignments: None
+AlignConsecutiveAssignments: Consecutive
 AlignOperands: Align
 AllowAllArgumentsOnNextLine: false
 AllowAllConstructorInitializersOnNextLine: false
@@ -23,6 +23,7 @@ BraceWrapping:
   AfterEnum: true                           # optional: set false to keep enum Foo {
   AfterFunction: true                       # optional: set false to keep void foo() {
   AfterNamespace: false
+  AfterStruct: true
   AfterUnion: true                          # optional: set false to keep union Foo {
   BeforeCatch: true                         # optional: puts catch on a new line after }
   BeforeElse: true                          # optional: puts else on a new line after }
