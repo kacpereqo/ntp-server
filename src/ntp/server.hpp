@@ -7,6 +7,7 @@
 #include <array>
 #include <cstddef>
 #include <netinet/in.h>
+#include <optional>
 #include <span>
 
 class NTPServer
@@ -24,7 +25,7 @@ private:
 
     auto bind_socket() const -> void;
 
-    auto receive() -> std::span<std::byte>;
+    auto receive() -> std::optional<std::span<std::byte>>;
 
     static auto create_socket() -> socket_fd;
 

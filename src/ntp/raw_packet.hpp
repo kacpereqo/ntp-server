@@ -6,6 +6,8 @@
 
 #include "packet.hpp"
 #include <span>
+#include <spdlog/spdlog.h>
+
 
 struct RawPacket
 {

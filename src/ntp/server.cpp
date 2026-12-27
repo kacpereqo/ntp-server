@@ -7,14 +7,13 @@
 #include "constants.hpp"
 #include "raw_packet.hpp"
 #include <arpa/inet.h>
-#include <bit>
-#include <cstring>
 #include <iostream>
+#include <spdlog/fmt/bin_to_hex.h>
+#include <spdlog/spdlog.h>
 #include <stdexcept>
 #include <string>
 #include <sys/socket.h>
 #include <unistd.h>
-#include <vector>
 
 NTPServer::NTPServer(in_addr_t address, in_port_t port) : address{address}, port{port}
 {
@@ -26,9 +25,12 @@ auto NTPServer::run() -> void
 {
     while (true)
     {
-        auto received_bytes = receive();
-        //            RawPacket raw_packet{received_bytes};
-        //            Packet packet = raw_packet.to_packet();
+        std::optional<std::span<std::byte>> bytes_received = receive();
+        if (!bytes_received)
+            continue;
+
+        RawPacket raw_packet{bytes_received.value()};
+        Packet packet = raw_packet.to_packet();
 
         //            packet.process();
         //
@@ -50,11 +52,10 @@ auto NTPServer::bind_socket() const -> void
     socket_address.sin_port        = htons(this->port);
     socket_address.sin_addr.s_addr = htonl(this->address);
 
-    char ip_str[INET_ADDRSTRLEN]{};
-    inet_ntop(AF_INET, &socket_address.sin_addr, ip_str, sizeof(ip_str));
+    std::array<char, INET_ADDRSTRLEN> ip_str{};
+    inet_ntop(AF_INET, &socket_address.sin_addr, ip_str.data(), sizeof(ip_str));
 
-    std::cout << "Listening on " << ip_str << ":"
-              << ntohs(socket_address.sin_port) << std::endl;
+    spdlog::info("Listening on {}:{}", ip_str.data(), port);
 
     int result =
             bind(this->rx_socket, reinterpret_cast<const sockaddr *>(&socket_address),
@@ -62,22 +63,26 @@ auto NTPServer::bind_socket() const -> void
 
     if (result < 0)
     {
-        throw std::runtime_error("failed to bind socket: " + std::to_string(result));
+        this->close_socket();
+        throw std::system_error(errno, std::generic_category(), "failed to bind socket");
     }
 }
 
-auto NTPServer::receive() -> std::span<std::byte>
+auto NTPServer::receive() -> std::optional<std::span<std::byte>>
 {
-    ssize_t bytes_received =
+    ssize_t bytes_received_count =
             recv(this->rx_socket, this->buffer.data(), buffer.size(), 0);
-    if (bytes_received < 0)
+    if (bytes_received_count < 0)
     {
-        std::cerr << "Failed to receive bytes" << std::endl;
+        spdlog::error("Failed to receive bytes: {}", std::strerror(errno));
+        return std::nullopt;
     }
+    auto bytes_received = std::span{this->buffer.data(), static_cast<size_t>(bytes_received_count)};
 
-    std::cout << "received bytes: " << bytes_received << std::endl;
+    spdlog::info("Received bytes: {}", bytes_received_count);
+    spdlog::debug("Raw bytes {}", spdlog::to_hex(bytes_received));
 
-    return std::span{this->buffer.data(), static_cast<size_t>(bytes_received)};
+    return bytes_received;
 }
 
 auto NTPServer::create_socket() -> socket_fd
@@ -86,8 +91,9 @@ auto NTPServer::create_socket() -> socket_fd
 
     if (socket_file_descriptor <= 0)
     {
-        throw std::runtime_error("Failed to create a socket");
+        throw std::system_error(errno, std::generic_category(), "Failed to create a socket");
     }
+    spdlog::debug("Created a socket: {}", socket_file_descriptor);
 
     return socket_file_descriptor;
 }

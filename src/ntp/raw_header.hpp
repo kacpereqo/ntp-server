@@ -58,19 +58,19 @@ struct RawHeader
     //Precision
     auto get_precision_exponent() const -> int8_t;
 
-    auto get_root_delay() -> uint32_t;
+    auto get_root_delay() const -> uint32_t;
 
-    auto get_root_dispersion() -> uint32_t;
+    auto get_root_dispersion() const -> uint32_t;
 
-    auto get_reference_id() -> uint32_t;
+    auto get_reference_id() const -> uint32_t;
 
-    auto get_reference_timestamp() -> uint64_t;
+    auto get_reference_timestamp() const -> uint64_t;
 
-    auto get_origin_timestamp() -> uint64_t;
+    auto get_origin_timestamp() const -> uint64_t;
 
-    auto get_receive_timestamp() -> uint64_t;
+    auto get_receive_timestamp() const -> uint64_t;
 
-    auto get_transmit_timestamp() -> uint64_t;
+    auto get_transmit_timestamp() const -> uint64_t;
 
     auto to_header_packet() -> Header;
 };

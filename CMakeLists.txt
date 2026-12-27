@@ -8,7 +8,7 @@ include(FetchContent)
 FetchContent_Declare(
         spdlog
         GIT_REPOSITORY https://github.com/gabime/spdlog.git
-        GIT_TAG v1.15.0
+        GIT_TAG v1.17.0
         GIT_SHALLOW TRUE
 )
 
@@ -39,4 +39,5 @@ add_executable(ntp_server
         src/util/bytes.hpp
 )
 
+set(SPDLOG_USE_STD_FORMAT ON CACHE BOOL "" FORCE)
 target_link_libraries(ntp_server PRIVATE spdlog::spdlog)
