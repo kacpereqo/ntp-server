@@ -3,6 +3,23 @@ project(ntp_server)
 
 set(CMAKE_CXX_STANDARD 26)
 
+include(FetchContent)
+
+FetchContent_Declare(
+        spdlog
+        GIT_REPOSITORY https://github.com/gabime/spdlog.git
+        GIT_TAG v1.15.0
+        GIT_SHALLOW TRUE
+)
+
+FetchContent_Declare(
+        googletest
+        URL https://github.com/google/googletest/archive/refs/tags/v1.15.2.tar.gz
+)
+
+FetchContent_MakeAvailable(spdlog googletest)
+
+
 add_executable(ntp_server
         src/main.cpp
         src/ntp/constants.hpp
@@ -21,3 +38,5 @@ add_executable(ntp_server
         src/ntp/server.hpp
         src/util/bytes.hpp
 )
+
+target_link_libraries(ntp_server PRIVATE spdlog::spdlog)
