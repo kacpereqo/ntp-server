@@ -17,12 +17,7 @@ struct Packet
     std::optional<uint32_t> key_identifier{};
     std::optional<std::array<uint8_t, 16>> digest{};
 
-    auto process() -> void
-    {
-    }
+    auto process() -> void;
 
-    auto serialize() -> std::vector<std::byte>
-    {
-        return {};
-    }
+    auto serialize() -> std::vector<std::byte>;
 };

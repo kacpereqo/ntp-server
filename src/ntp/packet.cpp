@@ -3,3 +3,12 @@
 //
 
 #include "packet.hpp"
+
+auto Packet::process() -> void
+{
+}
+
+auto Packet::serialize() -> std::vector<std::byte>
+{
+    return {};
+}
